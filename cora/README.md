@@ -1,5 +1,7 @@
 # Cora · Project tracker
 
+[Open the live project board](https://cora-project-board.ljpellegrino1117.chatgpt.site/) · [Live task statuses for assistants](https://cora-project-board.ljpellegrino1117.chatgpt.site/api/board)
+
 **Start with C01–C04.** Compare engineering options, confirm the first review’s requirements and track timing in parallel. Hold implementation decisions for the owners.
 
 [Task details](#task-details) · [Task definitions for assistants](tasks.json) · [Reading guide](AGENTS.md)
@@ -25,7 +27,13 @@
 
 Report dates use Chicago time. Dec 13 is the initial planning snapshot. A status reflects the latest coordination report. Check its date before relying on it.
 
-## Update from Slack
+## Post an update
+
+Use the live board for the latest on-page reports. Open your private team link, choose a task, then add a note, attach files or select a status. Choose **Post update**. Status changes are public. Only team members can read notes and files. Never share team links in GitHub.
+
+This table is an hourly copy of reported statuses. For a fresh read, join the public live feed to tasks.json by ID. The feed provides the task ID, state and Chicago report date. The website receives on-page updates directly. Slack reports go to this GitHub table only.
+
+## Slack fallback
 
 Send a fresh message in the agreed private conversation. Put one update per line, for example `CORA C01 Waiting` or `CORA C07 Review`. Use a separate message for any private explanation. No GitHub account is needed to read this page or report progress.
 
