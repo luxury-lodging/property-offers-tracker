@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "current_status_file": "README.md",
+  "table_columns": [
+    "id",
+    "task",
+    "status",
+    "responsible_role",
+    "report_date"
+  ],
+  "status_values": [
+    "Ready",
+    "Active",
+    "Waiting",
+    "Blocked",
+    "Review",
+    "Done",
+    "Retired"
+  ],
+  "tasks": [
+    {
+      "id": "C01",
+      "title": "Compare independent engineers",
+      "responsible_role": "Coordinator",
+      "next_action": "Prioritize experience with existing foundations. Ask for similar work, credentials, availability and separate assessment and design fees.",
+      "completion_check": "Two comparable options reach the owners privately.",
+      "depends_on": []
+    },
+    {
+      "id": "C02",
+      "title": "Finish the first engineering review",
+      "responsible_role": "Coordinator",
+      "next_action": "Ask what remains unverified, what safe access is needed and when a written assessment can be delivered.",
+      "completion_check": "The scope, next visit requirements and report timeline are documented.",
+      "depends_on": []
+    },
+    {
+      "id": "C03",
+      "title": "Review the compliance calendar",
+      "responsible_role": "Coordinator",
+      "next_action": "Check the private deadline and work backward through design, review and corrections. Escalate timing risks to the owners.",
+      "completion_check": "The owners have reviewed all dates and contingencies.",
+      "depends_on": []
+    },
+    {
+      "id": "C04",
+      "title": "Confirm inspection access",
+      "responsible_role": "Coordinator",
+      "next_action": "Confirm the engineer’s access requirements and get pricing from qualified personnel. Route proposed work to the owners.",
+      "completion_check": "Qualified personnel confirm readiness and the engineer accepts the arrangements.",
+      "depends_on": [
+        "C02"
+      ]
+    },
+    {
+      "id": "C05",
+      "title": "Obtain a written structural scope",
+      "responsible_role": "Coordinator",
+      "next_action": "Compare the independent findings. Ask which elements can safely stay, which require work and what evidence supports the recommendation.",
+      "completion_check": "Owners receive written findings and requirements for sealed drawings.",
+      "depends_on": [
+        "C01",
+        "C04"
+      ]
+    },
+    {
+      "id": "C06",
+      "title": "Compare structural bids",
+      "responsible_role": "Coordinator",
+      "next_action": "Ask for three quotes on the same engineered scope. Compare temporary support, restoration, exclusions and timing.",
+      "completion_check": "Owners receive comparable itemized proposals with gaps identified.",
+      "depends_on": [
+        "C05"
+      ]
+    },
+    {
+      "id": "C07",
+      "title": "Compare roofing options",
+      "responsible_role": "Coordinator",
+      "next_action": "Obtain comparable repair and replacement scopes. Check both structures, disposal, drainage, flashing and warranty.",
+      "completion_check": "Owners receive a scope comparison. Escalate urgent protection needs privately.",
+      "depends_on": []
+    },
+    {
+      "id": "C08",
+      "title": "Coordinate specialist reviews",
+      "responsible_role": "Coordinator",
+      "next_action": "Reconcile the environmental, pest, moisture and drainage reviews with the separate inspection checklist.",
+      "completion_check": "Record outstanding follow-ups and clearance requirements privately.",
+      "depends_on": []
+    },
+    {
+      "id": "C09",
+      "title": "Reconcile electrical and plumbing bids",
+      "responsible_role": "Coordinator",
+      "next_action": "Compare the entire correction list and assign equipment relocation, fixture supply, permits and testing once.",
+      "completion_check": "Each item has one responsible trade and any gaps are flagged.",
+      "depends_on": []
+    },
+    {
+      "id": "C10",
+      "title": "Compare heating proposals",
+      "responsible_role": "Coordinator",
+      "next_action": "Compare service, equipment, venting, gas connections and permits across both units. Check for duplicate scope.",
+      "completion_check": "Owners receive a side-by-side comparison and unresolved questions.",
+      "depends_on": []
+    },
+    {
+      "id": "C11",
+      "title": "Verify use and valuation assumptions",
+      "responsible_role": "Owners",
+      "next_action": "Reconcile layouts and valuation evidence. Check rental and sale alternatives using the same condition assumptions.",
+      "completion_check": "Owners have validated assumptions or documented uncertainties privately.",
+      "depends_on": []
+    },
+    {
+      "id": "C12",
+      "title": "Plan labor and material sourcing",
+      "responsible_role": "Coordinator",
+      "next_action": "Confirm crew availability and quotes. Separate existing payroll, incremental help, materials and installed trade bids.",
+      "completion_check": "Owner review package accounts for every scope once.",
+      "depends_on": []
+    },
+    {
+      "id": "C13",
+      "title": "Decide the project direction",
+      "responsible_role": "Owners",
+      "next_action": "Compare the available options with the verified scope, timing and costs. Document the decision privately.",
+      "completion_check": "Owners record a decision and the next review point.",
+      "depends_on": [
+        "C03",
+        "C06",
+        "C07",
+        "C08",
+        "C09",
+        "C10",
+        "C11",
+        "C12"
+      ]
+    },
+    {
+      "id": "C14",
+      "title": "Check prerequisites for the selected plan",
+      "responsible_role": "Owners",
+      "next_action": "If proceeding, confirm drawings, authorizations, inspections, qualified trades, financing and sequencing privately.",
+      "completion_check": "Owners confirm readiness separately or retire the task.",
+      "depends_on": [
+        "C13"
+      ]
+    }
+  ]
+}
