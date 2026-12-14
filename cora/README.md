@@ -10,7 +10,7 @@
 
 | ID | Task | Status | Lead | Report date |
 |---|---|---|---|---|
-| C01 | [Compare independent engineers](#c01) | Ready | Coordinator | 2026-12-13 |
+| C01 | [Compare independent engineers](#c01) | Active | Coordinator | 2026-12-14 |
 | C02 | [Finish the first engineering review](#c02) | Waiting | Coordinator | 2026-12-13 |
 | C03 | [Review the compliance calendar](#c03) | Ready | Coordinator | 2026-12-13 |
 | C04 | [Confirm inspection access](#c04) | Waiting | Coordinator | 2026-12-13 |
