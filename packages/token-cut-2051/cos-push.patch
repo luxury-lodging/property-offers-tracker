@@ -1,8 +1,8 @@
 diff --git a/hub_db.py b/hub_db.py
-index 1865aef..800fb2f 100644
+index 1865aef..1d80dd0 100644
 --- a/hub_db.py
 +++ b/hub_db.py
-@@ -67,0 +68,67 @@ DEFAULT_EXCLUDE_TAGS = ["started", "HUBSPAWN"]
+@@ -67,0 +68,68 @@ DEFAULT_EXCLUDE_TAGS = ["started", "HUBSPAWN"]
 +_COS_WORKERS = {"antigravity", "claude-code", "codex", "gemini-cli"}
 +_MAILBRIEF_WINDOW = 25
 +_MAILBRIEF = re.compile(r"(?i)^mailbrief\b")
@@ -18,16 +18,17 @@ index 1865aef..800fb2f 100644
 +    rf"(?i)^(?:hourly(?: sweep)?(?: \d{{3,4}}[a-z]*)?\s+)?(?:"
 +    rf"{_OPS_OWNER}\s+(?:route|fyi)\b|"
 +    rf"(?:route|fyi)\b(?:\s+\d{{4}}-\d{{2}}-\d{{2}}\s+\d{{3,4}}[a-z]*)?"
-+    rf"[\s:—–>(-]*(?:to\s+)?{_OPS_OWNER}(?:-owned)?(?=\s*[:()\n]|\s*$)|"
++    rf"[\s:—–>(-]*(?:to\s+)?{_OPS_OWNER}(?:-owned\b|(?=\s*[:()\n]|\s+[-–—]\s|\s*$))|"
 +    rf"(?:route|fyi)\b[^\n]*\bowner\s*[:=]\s*{_OPS_OWNER}\b)"
 +)
 +_OTHER_OWNER = re.compile(rf"(?i)\bowner\s*[:=](?!\s*{_OPS_OWNER}(?:[\s:.,;)]|$))")
-+_ROUTINE_TEXT = re.compile(r"(?i)https?://\S+|\b(?:(?:no|0)\s+(?:blockers?|errors?|failures?)|pull request)\b")
++_ROUTINE_TEXT = re.compile(r"(?i)https?://\S+|\b(?:(?:no|0)\s+(?:blockers?|errors?|failures?)|pull request)\b"
++                           r"|\bno\s+(?:(?:cos(?:/louis)?|louis)\s+)?action\s+(?:needed|required)\b")
 +_COS_ACTION = re.compile(
 +    r"(?i)\?|\b(?:(?<!/)(?:cos|louis|grokbot)(?!/)|urgent|asap|immediately|high[ _-]priority|priority\s*[:=]\s*high|"
 +    r"block(?:ed|ers?)|failed|failures?|errors?|needs?[ _-](?:louis|cos|input|action|decision|approval)|"
 +    r"escalat(?:e[ds]?|ion|ing)|(?:action|approval|decision)[ _-](?:required|needed)|"
-+    r"(?:can|could|would) you|your (?:approval|decision|input)|approve)\b"
++    r"please\s+confirm\b(?![^.,;!?\n]*\bwith staff\b)|(?:can|could|would) you|your (?:approval|decision|input)|approve)\b"
 +)
 +_WORKER_REQUEST = re.compile(r"(?i)\b(?:request(?:ed)?|please|confirm)\b")
 +
@@ -70,12 +71,12 @@ index 1865aef..800fb2f 100644
 +    return selected
 +
 +
-@@ -992,2 +1059,2 @@ class HubDB:
+@@ -992,2 +1060,2 @@ class HubDB:
 -        # Excluded status tags
 -        if tag in sub["_exclude_tags_set"]:
 +        count_cos_start = sub["name"] == "cos" and tag == "started"
 +        if tag in sub["_exclude_tags_set"] and not count_cos_start:
-@@ -1039,0 +1107,8 @@ class HubDB:
+@@ -1039,0 +1108,8 @@ class HubDB:
 +            if sub["name"] == "cos":
 +                task = None
 +                if row["task_id"] is not None:
@@ -84,23 +85,23 @@ index 1865aef..800fb2f 100644
 +                if reason:
 +                    logger.info("cos webhook drop reason=%s count=1", reason)
 +                    continue
-@@ -1041,0 +1117,2 @@ class HubDB:
+@@ -1041,0 +1118,2 @@ class HubDB:
 +            if sub["name"] == "cos" and _MAILBRIEF.match(row["body"]):
 +                delay_s = _MAILBRIEF_WINDOW
-@@ -1871 +1947,0 @@ class WebhookWorker:
+@@ -1871 +1948,0 @@ class WebhookWorker:
 -            # Claim all pending deliveries for this subscription into one batch
-@@ -1874 +1950 @@ class WebhookWorker:
+@@ -1874 +1951 @@ class WebhookWorker:
 -                SELECT d.id AS delivery_id, d.sub_id, d.message_id, d.attempts,
 +                SELECT d.id AS delivery_id, d.sub_id, d.message_id, d.attempts, d.next_attempt_at,
-@@ -1886,0 +1963,2 @@ class WebhookWorker:
+@@ -1886,0 +1964,2 @@ class WebhookWorker:
 +            if sub["name"] == "cos":
 +                claimed = _cos_batch(claimed, now_iso)
 diff --git a/test_cos_push.py b/test_cos_push.py
 new file mode 100644
-index 0000000..6836d0c
+index 0000000..ce983cb
 --- /dev/null
 +++ b/test_cos_push.py
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,195 @@
 +import json
 +import tempfile
 +import unittest
@@ -187,9 +188,27 @@ index 0000000..6836d0c
 +                     "HOURLY SWEEP 1658est ROUTE (ops):",
 +                     "HOURLY SWEEP ROUTE 2000-01-02 2158est - ops (from sample)",
 +                     "ROUTE: housekeeping owner=guest-ops",
++                     "ROUTE owner=guest-ops: no CoS action required",
++                     "FYI staff-owned: no Louis action needed",
++                     "ROUTE: owner=staff; no action needed",
++                     "ROUTE ops/team: no CoS/Louis action needed",
++                     "ROUTE: OPS - assigned to staff",
++                     "FYI: staff-owned ops note",
 +                     "FYI staff-owned: routine update",
 +                     "ROUTE ops/team: guest request, please confirm arrival with staff"):
 +            self.send(body)
++        keep = [self.send(body) for body in (
++            "ROUTE: OPS: please confirm receipt",
++            "ROUTE: OPS - no action needed, urgent",
++            "FYI: staff-owned ops note, blocked",
++            "FYI staff-owned: no Louis action needed, decision needed",
++            "ROUTE owner=guest-ops: no CoS action required, needs_louis",
++            "ROUTE ops/team: no CoS/Louis action needed, escalation",
++        )]
++        payload, = self.tick(600)
++        self.assertEqual(keep, [m["id"] for m in payload["messages"]])
++
++    def test_muse_escalations_and_unknown_owners(self):
 +        keep = [self.send(body) for body in (
 +            "ROUTE ops/team: @cos call the guest now",
 +            "FYI owner=staff: Louis must decide by noon",
