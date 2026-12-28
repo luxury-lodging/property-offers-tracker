@@ -1,4 +1,3 @@
-"""Check the measured hub state, or the complete candidate, before any installation."""
 import hashlib
 import json
 from pathlib import Path

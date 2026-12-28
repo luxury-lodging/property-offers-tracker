@@ -14,8 +14,12 @@ import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 DNS = "example-node.example.test"
-LOOPBACK = ["127.0.0.1", "127.0.0.1:*", "localhost", "localhost:*", "[::1]", "[::1]:*"]
-EXPECTED = LOOPBACK + [DNS, DNS + ":*", "192.0.2.8", "192.0.2.8:*", "[2001:db8::8]", "[2001:db8::8]:*"]
+LOOPBACK = ["127.0.0.1", "127.0.0.1:8787", "localhost", "localhost:8787", "[::1]", "[::1]:8787"]
+FALLBACK = [
+    "fallback.example.test", "fallback.example.test:8787",
+    "192.0.2.6", "192.0.2.6:8787",
+]
+EXPECTED = LOOPBACK + [DNS, DNS + ":8787", "192.0.2.8", "192.0.2.8:8787", "[2001:db8::8]", "[2001:db8::8]:8787"]
 READY = json.dumps({
     "Self": {"DNSName": DNS + ".", "TailscaleIPs": ["192.0.2.8", "2001:db8::8"]},
     "Peer": {"other": {"DNSName": "peer.example.test."}},
@@ -62,6 +66,8 @@ class _StartupTests(unittest.IsolatedAsyncioTestCase):
         ):
             app = server.create_app()
             self.assertEqual(calls, [], 'App construction must not wait on a CLI probe')
+            initial = transport.call_args.kwargs["transport_security"]
+            self.assertCountEqual(initial.allowed_hosts, LOOPBACK + FALLBACK)
             await app.on_start()
         settings = transport.call_args.kwargs["transport_security"]
         self.assertTrue(settings.enable_dns_rebinding_protection)
@@ -84,14 +90,14 @@ class _StartupTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_never_ready(self):
         hosts, calls, elapsed, logs = await self.exercise(None)
-        self.assertCountEqual(hosts, LOOPBACK)
+        self.assertCountEqual(hosts, LOOPBACK + FALLBACK)
         self.assertEqual(elapsed, 120)
         self.assertEqual(calls, list(range(0, 120, 2)))
-        self.assertTrue(any(r.levelno == logging.WARNING and "loopback" in r.getMessage().lower() for r in logs))
+        self.assertTrue(any(r.levelno == logging.WARNING and "fallback" in r.getMessage().lower() for r in logs))
 
     async def test_timed_out_probes_share_the_same_deadline(self):
         hosts, _, elapsed, _ = await self.exercise(TimeoutError)
-        self.assertCountEqual(hosts, LOOPBACK)
+        self.assertCountEqual(hosts, LOOPBACK + FALLBACK)
         self.assertEqual(elapsed, 120)
 
     async def test_incomplete_records_do_not_leak_into_success(self):
@@ -109,48 +115,80 @@ class _StartupTests(unittest.IsolatedAsyncioTestCase):
             b'{"Self":{"DNSName":"node.example.test:*"}}',
             b'{"Self":{"DNSName":"*.example.test.","TailscaleIPs":["*"]}}',
         )
-        self.assertCountEqual(hosts, LOOPBACK)
+        self.assertCountEqual(hosts, LOOPBACK + FALLBACK)
 
 
 @unittest.skipUnless(__name__ == "__main__", "Run this file directly to isolate the hub")
 class _TransportTests(unittest.TestCase):
+    def tools(self, host, *, authenticated=True, **extra):
+        headers = {"host": host, "accept": "application/json, text/event-stream", **extra}
+        if authenticated:
+            headers["authorization"] = "Bearer " + server.get_or_create_token()
+        response = self.client.post("/mcp", headers=headers, json={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {},
+        })
+        if response.status_code == 200:
+            self.assertIn("post_message", [tool["name"] for tool in response.json()["result"]["tools"]])
+        return response.status_code
+
+    def check_fallback(self):
+        for host in LOOPBACK + FALLBACK:
+            self.assertEqual(self.tools(host), 200, host)
+        for host in ["fallback.example.test:8788", "192.0.2.6:8788", "localhost:8788",
+                     FALLBACK[0] + ".unrelated.test", "peer.example.test", DNS]:
+            self.assertEqual(self.tools(host), 421, host)
+        self.assertEqual(self.tools(FALLBACK[0], origin="https://unrelated.example.test"), 403)
+        self.assertEqual(self.tools(FALLBACK[2], authenticated=False), 401)
+
+    def test_static_pair_survives_discovery_timeout(self):
+        clock = Mock(monotonic=Mock(return_value=0))
+        finished = threading.Event()
+        app = server.create_app()
+        startup = app.on_start
+
+        async def signal_completion():
+            await startup()
+            finished.set()
+
+        def late_result(*args, **kwargs):
+            clock.monotonic.return_value = 121
+            return READY
+
+        app.on_start = signal_completion
+        with (
+            patch.object(server, "time", clock),
+            patch.object(subprocess, "check_output", side_effect=late_result),
+            TestClient(app) as self.client,
+        ):
+            self.assertTrue(finished.wait(10))
+            self.check_fallback()
+
     def test_local_access_during_probe_and_strict_refresh(self):
         started = threading.Event()
         release = threading.Event()
 
         def probe(*args, **kwargs):
             started.set()
-            self.assertTrue(release.wait(5), "Probe blocked local requests")
+            self.assertTrue(release.wait(30), "Probe blocked local requests")
             return READY
 
-        def tools(host, **extra):
-            headers = {"host": host, "accept": "application/json, text/event-stream",
-                       "authorization": "Bearer " + server.get_or_create_token(), **extra}
-            response = client.post("/mcp", headers=headers, json={
-                "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {},
-            })
-            if response.status_code == 200:
-                self.assertIn("post_message", [tool["name"] for tool in response.json()["result"]["tools"]])
-            return response.status_code
-
-        test_client = importlib.import_module("starlette.testclient").TestClient
-        with patch.object(subprocess, "check_output", side_effect=probe), test_client(server.app) as client:
+        with patch.object(subprocess, "check_output", side_effect=probe), TestClient(server.app) as self.client:
             try:
-                self.assertTrue(started.wait(2))
-                self.assertEqual(client.get("/health").status_code, 200)
-                self.assertEqual(tools("localhost"), 200)
-                self.assertEqual(tools(DNS), 421)
+                self.assertTrue(started.wait(10))
+                self.assertEqual(self.client.get("/health").status_code, 200)
+                self.check_fallback()
             finally:
                 release.set()
-            deadline = time.monotonic() + 3
-            while tools(DNS) == 421 and time.monotonic() < deadline:
+            deadline = time.monotonic() + 10
+            while self.tools(DNS) == 421 and time.monotonic() < deadline:
                 time.sleep(0.02)
-            for host in [DNS, DNS + ":8787", "192.0.2.8:8787", "[2001:db8::8]:8787", "localhost"]:
-                self.assertEqual(tools(host), 200, host)
-            self.assertEqual(tools("peer.example.test"), 421)
-            self.assertEqual(tools(DNS + ".unrelated.test"), 421)
-            self.assertEqual(tools(DNS, origin="https://unrelated.example.test"), 403)
-            self.assertEqual(tools(DNS, authorization=""), 401)
+            for host in EXPECTED:
+                self.assertEqual(self.tools(host), 200, host)
+            for host in FALLBACK + ["peer.example.test", DNS + ".unrelated.test", DNS + ":8788",
+                                    "192.0.2.8:8788", "[2001:db8::8]:8788", "[::1]:8788"]:
+                self.assertEqual(self.tools(host), 421, host)
+            self.assertEqual(self.tools(DNS, origin="https://unrelated.example.test"), 403)
+            self.assertEqual(self.tools(DNS, authenticated=False), 401)
 
 
 if __name__ == "__main__":
@@ -179,4 +217,5 @@ if __name__ == "__main__":
                 server = importlib.import_module("server")
             if Path(server.__file__).resolve() != (root / "server.py").resolve():
                 raise RuntimeError("Test did not load the isolated server")
+            TestClient = importlib.import_module("starlette.testclient").TestClient
             unittest.main(verbosity=2)

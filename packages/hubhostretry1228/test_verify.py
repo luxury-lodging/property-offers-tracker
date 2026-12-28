@@ -1,4 +1,3 @@
-"""Exercise package states using disposable files and the verifier's public CLI."""
 import hashlib
 import json
 from pathlib import Path
