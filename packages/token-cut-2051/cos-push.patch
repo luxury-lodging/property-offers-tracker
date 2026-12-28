@@ -1,5 +1,5 @@
 diff --git a/hub_db.py b/hub_db.py
-index 1865aef..1d80dd0 100644
+index 1865aef..14f30f2 100644
 --- a/hub_db.py
 +++ b/hub_db.py
 @@ -67,0 +68,68 @@ DEFAULT_EXCLUDE_TAGS = ["started", "HUBSPAWN"]
@@ -23,12 +23,12 @@ index 1865aef..1d80dd0 100644
 +)
 +_OTHER_OWNER = re.compile(rf"(?i)\bowner\s*[:=](?!\s*{_OPS_OWNER}(?:[\s:.,;)]|$))")
 +_ROUTINE_TEXT = re.compile(r"(?i)https?://\S+|\b(?:(?:no|0)\s+(?:blockers?|errors?|failures?)|pull request)\b"
-+                           r"|\bno\s+(?:(?:cos(?:/louis)?|louis)\s+)?action\s+(?:needed|required)\b")
++                           r"|\bno\s+(?:(?:cos(?:(?:/|\s+or\s+)louis)?|louis)\s+)?action\s+(?:needed|required)\b")
 +_COS_ACTION = re.compile(
 +    r"(?i)\?|\b(?:(?<!/)(?:cos|louis|grokbot)(?!/)|urgent|asap|immediately|high[ _-]priority|priority\s*[:=]\s*high|"
 +    r"block(?:ed|ers?)|failed|failures?|errors?|needs?[ _-](?:louis|cos|input|action|decision|approval)|"
 +    r"escalat(?:e[ds]?|ion|ing)|(?:action|approval|decision)[ _-](?:required|needed)|"
-+    r"please\s+confirm\b(?![^.,;!?\n]*\bwith staff\b)|(?:can|could|would) you|your (?:approval|decision|input)|approve)\b"
++    r"please\b(?!\s+confirm\b[^.,;!?\n]*\bwith staff\b)|(?:can|could|would) you|your (?:approval|decision|input)|approve)\b"
 +)
 +_WORKER_REQUEST = re.compile(r"(?i)\b(?:request(?:ed)?|please|confirm)\b")
 +
@@ -98,10 +98,10 @@ index 1865aef..1d80dd0 100644
 +                claimed = _cos_batch(claimed, now_iso)
 diff --git a/test_cos_push.py b/test_cos_push.py
 new file mode 100644
-index 0000000..ce983cb
+index 0000000..570e00d
 --- /dev/null
 +++ b/test_cos_push.py
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,198 @@
 +import json
 +import tempfile
 +import unittest
@@ -190,6 +190,7 @@ index 0000000..ce983cb
 +                     "ROUTE: housekeeping owner=guest-ops",
 +                     "ROUTE owner=guest-ops: no CoS action required",
 +                     "FYI staff-owned: no Louis action needed",
++                     "FYI staff-owned: no CoS or Louis action required",
 +                     "ROUTE: owner=staff; no action needed",
 +                     "ROUTE ops/team: no CoS/Louis action needed",
 +                     "ROUTE: OPS - assigned to staff",
@@ -199,6 +200,8 @@ index 0000000..ce983cb
 +            self.send(body)
 +        keep = [self.send(body) for body in (
 +            "ROUTE: OPS: please confirm receipt",
++            "ROUTE: OPS: please review and reply",
++            "ROUTE: OPS: please call me back",
 +            "ROUTE: OPS - no action needed, urgent",
 +            "FYI: staff-owned ops note, blocked",
 +            "FYI staff-owned: no Louis action needed, decision needed",
