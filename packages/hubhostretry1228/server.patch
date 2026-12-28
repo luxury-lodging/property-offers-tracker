@@ -39,8 +39,8 @@
 +        for label in dns.split(".")
 +    ):
 +        raise ValueError("Invalid Self.DNSName")
-+    ips = node.get("TailscaleIPs", [])
-+    if not isinstance(ips, list):
++    ips = node["TailscaleIPs"]
++    if not isinstance(ips, list) or not ips:
 +        raise ValueError("Invalid Self.TailscaleIPs")
 +    hosts = [dns]
 +    for ip in ips:

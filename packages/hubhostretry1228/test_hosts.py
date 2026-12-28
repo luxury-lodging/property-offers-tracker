@@ -108,6 +108,15 @@ class _StartupTests(unittest.IsolatedAsyncioTestCase):
         self.assertCountEqual(hosts, EXPECTED)
         self.assertEqual(calls, [0, 2, 4, 6, 8])
 
+    async def test_retries_until_self_has_addresses(self):
+        hosts, calls, _, _ = await self.exercise(
+            b'{"Self":{"DNSName":"pending.example.test."}}',
+            b'{"Self":{"DNSName":"pending.example.test.","TailscaleIPs":[]}}',
+            READY,
+        )
+        self.assertEqual(calls, [0, 2, 4])
+        self.assertCountEqual(hosts, EXPECTED)
+
     async def test_wildcard_names_never_become_allowed(self):
         hosts, _, _, _ = await self.exercise(
             b'{"Self":{"DNSName":"*"}}',
