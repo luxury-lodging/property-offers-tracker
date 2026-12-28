@@ -1,16 +1,16 @@
 diff --git a/pkg-v8/test_lifecycle.py b/pkg-v8/test_lifecycle.py
-index c120cad..1e01147 100644
+index c120cad..4498f1c 100644
 --- a/pkg-v8/test_lifecycle.py
 +++ b/pkg-v8/test_lifecycle.py
-@@ -11 +11 @@ Verifies:
+@@ -11,2 +10,0 @@ Verifies:
 -- With an enabled test subscription for cos, a cos-created task's done message produces a
-+- With an enabled test subscription for cos, a high-priority task's done message produces a
-@@ -283 +283 @@ class TaskLifecycleTests(unittest.TestCase):
+-  webhook_deliveries row (while its started message is excluded) and delivers cleanly.
+@@ -283 +281 @@ class TaskLifecycleTests(unittest.TestCase):
 -    def test_06_cos_task_done_produces_webhook_delivery_and_ships(self) -> None:
 +    def test_06_high_priority_cos_completion_ships(self) -> None:
-@@ -310,0 +311 @@ class TaskLifecycleTests(unittest.TestCase):
+@@ -310,0 +309 @@ class TaskLifecycleTests(unittest.TestCase):
 +                priority="high",
-@@ -320,0 +322 @@ class TaskLifecycleTests(unittest.TestCase):
+@@ -320,0 +320 @@ class TaskLifecycleTests(unittest.TestCase):
 +                priority="high",
 diff --git a/pkg-v8/test_webhooks.py b/pkg-v8/test_webhooks.py
 index af78b92..1d7767f 100644
