@@ -1,5 +1,5 @@
 diff --git a/server.py b/server.py
-index c2b271b..26dc559 100644
+index c2b271b..be6f650 100644
 --- a/server.py
 +++ b/server.py
 @@ -4,0 +5 @@ from __future__ import annotations
@@ -72,52 +72,52 @@ index c2b271b..26dc559 100644
 +            )
 +            return _self_hosts(out)
 +        except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
-@@ -68 +85,17 @@ def detect_tailscale_hosts() -> list[str]:
+@@ -68 +85,19 @@ def detect_tailscale_hosts() -> list[str]:
 -    return hosts
 +    return []
 +
 +
-+async def _retry_tailscale_hosts(settings: TransportSecuritySettings, deadline: float) -> None:
-+    attempt = 1
-+    while (remaining := deadline - time.monotonic()) > 0:
-+        await asyncio.sleep(min(2, remaining))
-+        if time.monotonic() >= deadline:
-+            break
++async def _retry_tailscale_hosts(settings: TransportSecuritySettings) -> None:
++    deadline = time.monotonic() + 120
++    attempt = 0
++    while time.monotonic() < deadline:
 +        attempt += 1
 +        hosts = await asyncio.to_thread(detect_tailscale_hosts, deadline, attempt)
-+        if hosts and time.monotonic() < deadline:
++        remaining = deadline - time.monotonic()
++        if remaining <= 0:
++            continue
++        if hosts:
 +            settings.allowed_hosts = [*LOOPBACK_HOSTS, *hosts]
-+            logger.info("Allowed hosts: %s", settings.allowed_hosts)
-+            return
-+    logger.warning("Tailscale host discovery timed out after 120 seconds. Hub remains loopback only.")
++            break
++        await asyncio.sleep(min(2, remaining))
++    else:
++        logger.warning("Tailscale host discovery timed out after 120 seconds. Hub remains loopback only.")
 +    logger.info("Allowed hosts: %s", settings.allowed_hosts)
-@@ -170,2 +203 @@ class _StartupHook:
+@@ -160 +195 @@ class _StartupHook:
+-    """HUBLONG1205: run dispatcher recovery once the event loop is up."""
++    """Start dispatcher recovery and host discovery once the event loop is up."""
+@@ -170,2 +205 @@ class _StartupHook:
 -            import asyncio as _asyncio
 -            _asyncio.get_running_loop().create_task(self.on_start())
 +            asyncio.get_running_loop().create_task(self.on_start())
-@@ -420,2 +452,12 @@ def create_app() -> ASGIApp:
+@@ -420,2 +454,8 @@ def create_app() -> ASGIApp:
 -    allowed_hosts = detect_tailscale_hosts()
 -    logger.info("Allowed hosts: %s", allowed_hosts)
-+    deadline = time.monotonic() + 120
-+    hosts = detect_tailscale_hosts(deadline, 1)
 +    security = TransportSecuritySettings(
 +        enable_dns_rebinding_protection=True,
-+        allowed_hosts=[*LOOPBACK_HOSTS, *hosts],
++        allowed_hosts=list(LOOPBACK_HOSTS),
 +        allowed_origins=[],
 +    )
-+    if hosts:
-+        logger.info("Allowed hosts: %s", security.allowed_hosts)
 +
-+    async def startup_with_retry() -> None:
-+        await asyncio.gather(dispatcher.startup(), _retry_tailscale_hosts(security, deadline))
-@@ -427,5 +469 @@ def create_app() -> ASGIApp:
++    async def startup() -> None:
++        await asyncio.gather(_retry_tailscale_hosts(security), dispatcher.startup())
+@@ -427,5 +467 @@ def create_app() -> ASGIApp:
 -        transport_security=TransportSecuritySettings(
 -            enable_dns_rebinding_protection=True,
 -            allowed_hosts=allowed_hosts,
 -            allowed_origins=[],
 -        ),
 +        transport_security=security,
-@@ -439 +477,2 @@ def create_app() -> ASGIApp:
+@@ -439 +475 @@ def create_app() -> ASGIApp:
 -    wrapped = _StartupHook(HubAuthMiddleware(starlette_app, token=token), dispatcher.startup)
-+    on_start = dispatcher.startup if hosts else startup_with_retry
-+    wrapped = _StartupHook(HubAuthMiddleware(starlette_app, token=token), on_start)
++    wrapped = _StartupHook(HubAuthMiddleware(starlette_app, token=token), startup)

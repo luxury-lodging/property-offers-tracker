@@ -1,4 +1,3 @@
-"""Exercise a packaged server on an isolated home and a disposable database."""
 import asyncio
 import importlib
 import json
@@ -9,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -60,6 +61,7 @@ class _StartupTests(unittest.IsolatedAsyncioTestCase):
             self.assertLogs("agent-mcp-hub", logging.INFO) as logs,
         ):
             app = server.create_app()
+            self.assertEqual(calls, [], 'App construction must not wait on a CLI probe')
             await app.on_start()
         settings = transport.call_args.kwargs["transport_security"]
         self.assertTrue(settings.enable_dns_rebinding_protection)
@@ -103,9 +105,52 @@ class _StartupTests(unittest.IsolatedAsyncioTestCase):
     async def test_wildcard_names_never_become_allowed(self):
         hosts, _, _, _ = await self.exercise(
             b'{"Self":{"DNSName":"*"}}',
+            b'{"Self":{"DNSName":"node.example.test.","TailscaleIPs":["192.0.2.9","*"]}}',
+            b'{"Self":{"DNSName":"node.example.test:*"}}',
             b'{"Self":{"DNSName":"*.example.test.","TailscaleIPs":["*"]}}',
         )
         self.assertCountEqual(hosts, LOOPBACK)
+
+
+@unittest.skipUnless(__name__ == "__main__", "Run this file directly to isolate the hub")
+class _TransportTests(unittest.TestCase):
+    def test_local_access_during_probe_and_strict_refresh(self):
+        started = threading.Event()
+        release = threading.Event()
+
+        def probe(*args, **kwargs):
+            started.set()
+            self.assertTrue(release.wait(5), "Probe blocked local requests")
+            return READY
+
+        def tools(host, **extra):
+            headers = {"host": host, "accept": "application/json, text/event-stream",
+                       "authorization": "Bearer " + server.get_or_create_token(), **extra}
+            response = client.post("/mcp", headers=headers, json={
+                "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {},
+            })
+            if response.status_code == 200:
+                self.assertIn("post_message", [tool["name"] for tool in response.json()["result"]["tools"]])
+            return response.status_code
+
+        test_client = importlib.import_module("starlette.testclient").TestClient
+        with patch.object(subprocess, "check_output", side_effect=probe), test_client(server.app) as client:
+            try:
+                self.assertTrue(started.wait(2))
+                self.assertEqual(client.get("/health").status_code, 200)
+                self.assertEqual(tools("localhost"), 200)
+                self.assertEqual(tools(DNS), 421)
+            finally:
+                release.set()
+            deadline = time.monotonic() + 3
+            while tools(DNS) == 421 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            for host in [DNS, DNS + ":8787", "192.0.2.8:8787", "[2001:db8::8]:8787", "localhost"]:
+                self.assertEqual(tools(host), 200, host)
+            self.assertEqual(tools("peer.example.test"), 421)
+            self.assertEqual(tools(DNS + ".unrelated.test"), 421)
+            self.assertEqual(tools(DNS, origin="https://unrelated.example.test"), 403)
+            self.assertEqual(tools(DNS, authorization=""), 401)
 
 
 if __name__ == "__main__":
