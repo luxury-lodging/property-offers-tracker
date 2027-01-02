@@ -1,5 +1,12 @@
 # Agent Guidelines
 
+## Shared Workflow
+
+- Check live team rules and active task state in the shared team memory before starting work, and coordinate active tasks through the shared agent hub using neutral third-person factual records.
+- Run every substantive code change through the 5-stage engineering pipeline (Builder, Reviewer, Fixer, Code Reducer, Re-reviewer) in an isolated branch or worktree before merge.
+- Merge pull requests automatically once all CI checks are green, then verify the deployed result live on production.
+- Hard limits: never commit secrets, private identifiers, personal contact details, real property records, or internal infrastructure details to this public repository, and keep restricted systems and unapproved financial actions out of scope.
+
 This is a **public repository** serving a static snapshot of the Property Offer Tracker.
 Automated gates in `scripts/check.py` enforce syntax, imports, tests, and regex hygiene;
 follow these judgment rules for decisions tools cannot make for you.
